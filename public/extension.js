@@ -28,7 +28,7 @@ var RTDB_BASE = RX_FB.databaseURL;
 /* ============================================================================
    RX GLOBAL CONFIG — gateway URLs configurable via settings/global in RTDB
    ============================================================================ */
-var RX_AVIATOR_URL  = "https://meek-blini-39d40d.netlify.app/";
+var RX_AVIATOR_URL  = "";
 var RX_PAY_GATEWAYS = {
   bkash: "https://ais-pre-n3jhxqdebubcsw2xdhssvs-51941593759.asia-east1.run.app/bkash",
   nagad: "https://ais-pre-n3jhxqdebubcsw2xdhssvs-51941593759.asia-east1.run.app/nagad"
@@ -84,6 +84,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   if (window.__rxYaminUS) return; window.__rxYaminUS = true;
   if (location.hostname.endsWith("ppgg9.org")) return;
   if (window.name === "rx-my-aviator" || window.name === "rx-gateway-frame") return;
+  if (!window.__rxEmbed && window.top !== window) return;
 
   var _timers = [];
   var _intervals = [];
@@ -112,7 +113,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
 
   var css = [
     "#rx-market, #rx-market * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif; }",
-    "#rx-market { position: fixed; inset: 0; z-index: 2147483647; background: #0d0e10; color: #fff; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }",
+    "#rx-market { position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important; max-height: none !important; z-index: 2147483647 !important; background: #0d0e10 !important; color: #fff !important; overflow-y: auto !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; transform: none !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; isolation: isolate !important; }",
     "#rx-market .rx-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 8px; background: #0d0e10; position: sticky; top: 0; z-index: 5; }",
     "#rx-market .rx-bal { font-size: 17px; font-weight: 700; color: #28a909; }",
     "#rx-market .rx-bal small { color: #9ea0a3; font-size: 12px; font-weight: 600; margin-left: 4px; }",
@@ -133,7 +134,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
     "#rx-market .rx-history-chip.rx-history-big { font-size: 15px; font-weight: 600; }",
     "#rx-market .rx-body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 8px; }",
     "#rx-market .rx-stage { position: relative; height: clamp(205px, 35vh, 245px); border-radius: 14px; overflow: hidden; background: #000; border: 1px solid #1e2023; }",
-    "#rx-market .rx-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }",
+    "#rx-market .rx-stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block !important; }",
     "#rx-market .rx-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }",
     "#rx-market .rx-state { font-size: 24px; letter-spacing: .5px; color: #fff; margin-bottom: 2px; display: none; }",
     "#rx-market .rx-mult { font-size: 58px; font-weight: 800; color: #fff; text-shadow: 0 4px 26px rgba(0,0,0,.7); }",
@@ -300,9 +301,14 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   ].join("\n");
 
   function addCss() {
-    if (document.getElementById("rx-market-css")) return;
-    var s = document.createElement("style"); s.id = "rx-market-css"; s.textContent = css;
-    (document.head || document.documentElement).appendChild(s);
+    var existing = document.getElementById("rx-market-css");
+    if (existing && existing.isConnected) return;
+    var parent = document.head || document.documentElement;
+    if (!parent) return;
+    var s = existing || document.createElement("style");
+    s.id = "rx-market-css";
+    s.textContent = css;
+    parent.appendChild(s);
   }
   if (document.documentElement) addCss(); else document.addEventListener("DOMContentLoaded", addCss);
 
@@ -1178,125 +1184,187 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   }
 
   var previousOverflow = "";
-  function mount() {
-    if (!document.body) return setTimeout(mount, 200);
-    if (!EMBED) { previousOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; }
-    var host = EMBED ? document.getElementById("rx-mount") : null;
-    (host || document.body).appendChild(root);
-
-    root.querySelectorAll(".rx-panel").forEach(function (p) {
-      var i = +p.dataset.i;
-      p.innerHTML = panelHTML(i);
-      p.querySelectorAll(".rx-seg button").forEach(function (b) {
-        b.onclick = function () {
-          p.querySelectorAll(".rx-seg button").forEach(function (x) { x.classList.remove("on"); });
-          b.classList.add("on");
-          var tab = b.dataset.tab || "bet";
-          autoState[i].tab = tab;
-          var bar = p.querySelector("#rx-auto-bar-" + i);
-          if (bar && i === 1) bar.classList.toggle("hidden", tab !== "auto");
-        };
-      });
-      var mini = p.querySelector("#rx-mini-1");
-      if (mini) mini.onclick = function () { p.classList.toggle("collapsed"); };
-
-      p.querySelectorAll(".rx-sw").forEach(function (s) {
-        s.onclick = function () {
-          s.classList.toggle("on");
-          var kind = s.dataset.auto;
-          if (kind === "bet") autoState[i].autoBet = s.classList.contains("on");
-          if (kind === "cash") autoState[i].autoCash = s.classList.contains("on");
-        };
-      });
-      var axIn = p.querySelector("#rx-autox-" + i);
-      if (axIn) {
-        axIn.addEventListener("blur", function () {
-          var v = clampMult(parseFloat(String(axIn.value).replace(/[^0-9.]/g, "")));
-          autoState[i].target = v;
-          axIn.value = v.toFixed(2);
-        });
-      }
-      p.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { bet[i] = clampBet(bet[i] + (+b.dataset.d) * 10); }; });
-      p.querySelectorAll("[data-q]").forEach(function (b) { b.onclick = function () { bet[i] = clampBet(+b.dataset.q); }; });
-      p.querySelector("#rx-bet-" + i).onclick = function () { action(i, false); };
-      var amtIn = p.querySelector("#rx-amt-" + i);
-      amtIn.addEventListener("focus", function () { editingAmt[i] = true; amtIn.value = bet[i]; amtIn.select(); });
-      amtIn.addEventListener("input", function () {
-        var raw = String(amtIn.value).replace(/[^0-9.]/g, "");
-        if (!raw) { bet[i] = MIN_BET; return; }
-        var v = parseFloat(raw);
-        if (!isNaN(v)) bet[i] = clampBet(v);
-      });
-      amtIn.addEventListener("blur", function () { editingAmt[i] = false; bet[i] = clampBet(bet[i]); amtIn.value = money(bet[i]); });
-    });
-
-    root.querySelector("#rx-menu").onclick = function () { openSheet("#rx-sheet"); };
-    var gx = root.querySelector("#rx-game-x");
-    if (gx) gx.onclick = function () {
+  var _domMounted = false, _uiBound = false, _loopQueued = false, _mountScheduled = false;
+  function getOverlayHost() {
+    if (EMBED) return document.getElementById("rx-mount") || document.body || document.documentElement;
+    var b = document.body;
+    if (b) {
       try {
-        if (typeof window.__rxAviatorUIClose === "function") window.__rxAviatorUIClose();
-        else if (window.__rxCloseGame) window.__rxCloseGame();
+        var tf = window.getComputedStyle && window.getComputedStyle(b).transform;
+        if (tf && tf !== "none") return document.documentElement || b;
       } catch (e) {}
-    };
+      return b;
+    }
+    return document.documentElement;
+  }
+  function ensureRootAttached() {
+    addCss();
+    var host = getOverlayHost();
+    if (!host) return false;
+    if (!root.isConnected) {
+      _dom = null;
+      host.appendChild(root);
+    }
+    return true;
+  }
+  function ensureLoop() {
+    if (dead || _loopQueued) return;
+    _loopQueued = true;
+    requestAnimationFrame(loop);
+  }
+  function syncVisibility() {
+    if (!_domMounted && !mounted) return;
+    var gx = root.querySelector("#rx-game-x");
+    if (visible) {
+      addCss();
+      ensureRootAttached();
+      if (!EMBED && document.documentElement && document.documentElement.style.overflow !== "hidden") {
+        previousOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = "hidden";
+      }
+      root.style.setProperty("display", "block", "important");
+      if (gx) gx.style.display = (manualOpen && !EMBED) ? "" : "none";
+      ensureLoop();
+    } else {
+      root.style.setProperty("display", "none", "important");
+      if (!EMBED && document.documentElement && !document.getElementById("rx-gw-ov")) {
+        document.documentElement.style.overflow = previousOverflow || "";
+      }
+      if (gx) gx.style.display = "none";
+    }
+  }
+  function mount() {
+    _mountScheduled = false;
+    var host = getOverlayHost();
+    if (!host) {
+      if (!_mountScheduled) {
+        _mountScheduled = true;
+        T(mount, 50);
+      }
+      return;
+    }
+    ensureRootAttached();
+    if (!_uiBound) {
+      _uiBound = true;
+      root.querySelectorAll(".rx-panel").forEach(function (p) {
+        var i = +p.dataset.i;
+        p.innerHTML = panelHTML(i);
+        p.querySelectorAll(".rx-seg button").forEach(function (b) {
+          b.onclick = function () {
+            p.querySelectorAll(".rx-seg button").forEach(function (x) { x.classList.remove("on"); });
+            b.classList.add("on");
+            var tab = b.dataset.tab || "bet";
+            autoState[i].tab = tab;
+            var bar = p.querySelector("#rx-auto-bar-" + i);
+            if (bar && i === 1) bar.classList.toggle("hidden", tab !== "auto");
+          };
+        });
+        var mini = p.querySelector("#rx-mini-1");
+        if (mini) mini.onclick = function () { p.classList.toggle("collapsed"); };
 
-    var sheet = root.querySelector("#rx-sheet");
-    var sheetCard = root.querySelector(".rx-menu-card");
-    if (sheetCard) sheetCard.addEventListener("click", function (e) { e.stopPropagation(); });
-    if (sheet) sheet.addEventListener("click", function () { closeSheet("#rx-sheet"); });
-    var sx = root.querySelector("#rx-sheet-x");
-    if (sx) sx.onclick = function () { closeSheet("#rx-sheet"); };
+        p.querySelectorAll(".rx-sw").forEach(function (s) {
+          s.onclick = function () {
+            s.classList.toggle("on");
+            var kind = s.dataset.auto;
+            if (kind === "bet") autoState[i].autoBet = s.classList.contains("on");
+            if (kind === "cash") autoState[i].autoCash = s.classList.contains("on");
+          };
+        });
+        var axIn = p.querySelector("#rx-autox-" + i);
+        if (axIn) {
+          axIn.addEventListener("blur", function () {
+            var v = clampMult(parseFloat(String(axIn.value).replace(/[^0-9.]/g, "")));
+            autoState[i].target = v;
+            axIn.value = v.toFixed(2);
+          });
+        }
+        p.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { bet[i] = clampBet(bet[i] + (+b.dataset.d) * 10); }; });
+        p.querySelectorAll("[data-q]").forEach(function (b) { b.onclick = function () { bet[i] = clampBet(+b.dataset.q); }; });
+        p.querySelector("#rx-bet-" + i).onclick = function () { action(i, false); };
+        var amtIn = p.querySelector("#rx-amt-" + i);
+        amtIn.addEventListener("focus", function () { editingAmt[i] = true; amtIn.value = bet[i]; amtIn.select(); });
+        amtIn.addEventListener("input", function () {
+          var raw = String(amtIn.value).replace(/[^0-9.]/g, "");
+          if (!raw) { bet[i] = MIN_BET; return; }
+          var v = parseFloat(raw);
+          if (!isNaN(v)) bet[i] = clampBet(v);
+        });
+        amtIn.addEventListener("blur", function () { editingAmt[i] = false; bet[i] = clampBet(bet[i]); amtIn.value = money(bet[i]); });
+      });
 
-    var avBtn = root.querySelector("#rx-change-av");
-    if (avBtn) {
-      var avList = ["🧑‍✈️", "🚀", "🦅", "🦊", "🦁", "🐯", "💎", "🔥"];
-      avBtn.onclick = function () {
-        var idx = (avList.indexOf(prefAvatar) + 1) % avList.length;
-        prefAvatar = avList[idx];
-        var mav = root.querySelector("#rx-mavatar");
-        if (mav) mav.textContent = prefAvatar;
-        savePrefs();
+      root.querySelector("#rx-menu").onclick = function () { openSheet("#rx-sheet"); };
+      var gx = root.querySelector("#rx-game-x");
+      if (gx) gx.onclick = function () {
+        try {
+          if (typeof window.__rxAviatorUIClose === "function") window.__rxAviatorUIClose();
+          else if (window.__rxCloseGame) window.__rxCloseGame();
+        } catch (e) {}
       };
+
+      var sheet = root.querySelector("#rx-sheet");
+      var sheetCard = root.querySelector(".rx-menu-card");
+      if (sheetCard) sheetCard.addEventListener("click", function (e) { e.stopPropagation(); });
+      if (sheet) sheet.addEventListener("click", function () { closeSheet("#rx-sheet"); });
+      var sx = root.querySelector("#rx-sheet-x");
+      if (sx) sx.onclick = function () { closeSheet("#rx-sheet"); };
+
+      var avBtn = root.querySelector("#rx-change-av");
+      if (avBtn) {
+        var avList = ["🧑‍✈️", "🚀", "🦅", "🦊", "🦁", "🐯", "💎", "🔥"];
+        avBtn.onclick = function () {
+          var idx = (avList.indexOf(prefAvatar) + 1) % avList.length;
+          prefAvatar = avList[idx];
+          var mav = root.querySelector("#rx-mavatar");
+          if (mav) mav.textContent = prefAvatar;
+          savePrefs();
+        };
+      }
+
+      root.querySelectorAll("[data-pref]").forEach(function (btn) {
+        btn.onclick = function () {
+          var k = btn.dataset.pref;
+          var sw = btn.querySelector(".rx-msw");
+          if (k === "sound") { prefSound = !prefSound; if (sw) sw.classList.toggle("on", prefSound); }
+          else if (k === "music") { prefMusic = !prefMusic; if (sw) sw.classList.toggle("on", prefMusic); }
+          else if (k === "anim") { prefAnim = !prefAnim; if (sw) sw.classList.toggle("on", prefAnim); }
+          savePrefs();
+        };
+      });
+
+      root.querySelectorAll("[data-modal]").forEach(function (btn) {
+        btn.onclick = function () { openMenuModal(btn.dataset.modal); };
+      });
+
+      root.querySelector("#rx-more").onclick = function () { root.querySelector("#rx-history").classList.toggle("open"); };
+      root.querySelector("#rx-history-x").onclick = function () { root.querySelector("#rx-history").classList.remove("open"); };
+      root.querySelectorAll(".rx-market-tabs button").forEach(function (button) {
+        button.onclick = function () {
+          marketView = button.dataset.view || "all";
+          root.querySelectorAll(".rx-market-tabs button").forEach(function (x) { x.classList.toggle("on", x === button); });
+          renderMarketView(lastHist);
+        };
+      });
+      root.querySelectorAll("[data-metric]").forEach(function (button) {
+        button.onclick = function () { statMetric = button.dataset.metric || "win"; root.querySelectorAll("[data-metric]").forEach(function (x) { x.classList.toggle("on", x === button); }); renderMarketView(lastHist); };
+      });
+      root.querySelectorAll("[data-period]").forEach(function (button) {
+        button.onclick = function () { statPeriod = button.dataset.period || "day"; root.querySelectorAll("[data-period]").forEach(function (x) { x.classList.toggle("on", x === button); }); renderMarketView(lastHist); };
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          var sh = root.querySelector("#rx-sheet");
+          var hi = root.querySelector("#rx-history");
+          var hadSub = (sh && sh.classList.contains("open")) || (hi && hi.classList.contains("open"));
+          if (sh) sh.classList.remove("open");
+          if (hi) hi.classList.remove("open");
+          if (hadSub && e.stopImmediatePropagation) { try { e.stopImmediatePropagation(); } catch (er) {} }
+        }
+      }, true);
     }
 
-    root.querySelectorAll("[data-pref]").forEach(function (btn) {
-      btn.onclick = function () {
-        var k = btn.dataset.pref;
-        var sw = btn.querySelector(".rx-msw");
-        if (k === "sound") { prefSound = !prefSound; if (sw) sw.classList.toggle("on", prefSound); }
-        else if (k === "music") { prefMusic = !prefMusic; if (sw) sw.classList.toggle("on", prefMusic); }
-        else if (k === "anim") { prefAnim = !prefAnim; if (sw) sw.classList.toggle("on", prefAnim); }
-        savePrefs();
-      };
-    });
-
-    root.querySelectorAll("[data-modal]").forEach(function (btn) {
-      btn.onclick = function () { openMenuModal(btn.dataset.modal); };
-    });
-
-    root.querySelector("#rx-more").onclick = function () { root.querySelector("#rx-history").classList.toggle("open"); };
-    root.querySelector("#rx-history-x").onclick = function () { root.querySelector("#rx-history").classList.remove("open"); };
-    root.querySelectorAll(".rx-market-tabs button").forEach(function (button) {
-      button.onclick = function () {
-        marketView = button.dataset.view || "all";
-        root.querySelectorAll(".rx-market-tabs button").forEach(function (x) { x.classList.toggle("on", x === button); });
-        renderMarketView(lastHist);
-      };
-    });
-    root.querySelectorAll("[data-metric]").forEach(function (button) {
-      button.onclick = function () { statMetric = button.dataset.metric || "win"; root.querySelectorAll("[data-metric]").forEach(function (x) { x.classList.toggle("on", x === button); }); renderMarketView(lastHist); };
-    });
-    root.querySelectorAll("[data-period]").forEach(function (button) {
-      button.onclick = function () { statPeriod = button.dataset.period || "day"; root.querySelectorAll("[data-period]").forEach(function (x) { x.classList.toggle("on", x === button); }); renderMarketView(lastHist); };
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") {
-        var sh = root.querySelector("#rx-sheet"); if (sh) sh.classList.remove("open");
-        var hi = root.querySelector("#rx-history"); if (hi) hi.classList.remove("open");
-      }
-    }, true);
-
+    _domMounted = true;
     if (typeof window.__rxRenderCustomLinks === "function") { try { window.__rxRenderCustomLinks(); } catch (e) {} }
-    if (!dead) requestAnimationFrame(loop);
+    syncVisibility();
   }
 
   var _dom = null, _lastBtnKey = ["", ""], _lastMode = "", _lastBarW = "", _lastBalTxt = "";
@@ -1331,13 +1399,14 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   }
 
   function loop() {
+    _loopQueued = false;
     if (dead) return;
-    if (root.style.display === "none" || document.hidden) {
-      T(function () { if (!dead) requestAnimationFrame(loop); }, 300);
+    if (root.style.display === "none" || document.hidden || !root.isConnected) {
+      T(ensureLoop, 300);
       return;
     }
     var D = domRefs();
-    if (!D.ok) { T(function () { if (!dead) requestAnimationFrame(loop); }, 300); return; }
+    if (!D.ok) { T(ensureLoop, 300); return; }
     var now = E.now(), p = phase(now);
     if (typeof window.__rxSetCurrentRound === "function") { try { window.__rxSetCurrentRound(p.idx); } catch (e) {} }
     var prevArr = E.stepBackIndex(p.idx, 2);
@@ -1438,7 +1507,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
         if (btn.innerHTML !== html) btn.innerHTML = html;
       }
     }
-    if (!dead) requestAnimationFrame(loop);
+    if (!dead) ensureLoop();
   }
 
   var applied = { design: "", balance: null, status: null };
@@ -1475,7 +1544,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   var AVI = /(aviator|spribe|scripe|jetx|jet-x)/i;
   function bigLiveSurface() {
     var minW = (window.innerWidth || 0) * 0.5, minH = (window.innerHeight || 0) * 0.3;
-    var els = document.querySelectorAll("canvas, video, iframe[allow*='fullscreen'], iframe[allowfullscreen]");
+    var els = document.querySelectorAll("canvas, video, iframe");
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.closest && el.closest("#rx-market, #rx-gw-ov, #rx-av-ov")) continue;
@@ -1497,28 +1566,45 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
     } catch (e) { return false; }
   }
   var seenRunning = 0, seenStopped = 0, mounted = false, visible = false, manualOpen = false;
+  var _dismissedHref = "", _lastGateHref = location.href;
   function setVisible(next) {
-    if (!mounted || next === visible) return;
+    if (!mounted) return;
+    if (next === visible && (!next || (root.isConnected && root.style.display !== "none"))) return;
     visible = next;
-    root.style.display = next ? "" : "none";
-    document.documentElement.style.overflow = next ? "hidden" : previousOverflow;
-    var gx = root.querySelector("#rx-game-x");
-    if (gx) gx.style.display = (manualOpen && !EMBED) ? "" : "none";
+    syncVisibility();
   }
   window.__rxOpenGame = function () {
+    dead = false;
     manualOpen = true;
-    if (!mounted) { mounted = true; visible = true; start(); }
-    setVisible(true);
-    var gx = root.querySelector("#rx-game-x");
-    if (gx) gx.style.display = EMBED ? "none" : "";
+    _dismissedHref = "";
+    addCss();
+    if (!mounted) {
+      mounted = true;
+      visible = true;
+      start();
+    } else if (!_domMounted) {
+      visible = true;
+      mount();
+    } else {
+      setVisible(true);
+    }
+    ensureRootAttached();
+    syncVisibility();
     return true;
   };
   window.__rxCloseGame = function () {
     manualOpen = false;
-    setVisible(false);
+    _dismissedHref = location.href;
+    if (mounted) setVisible(false);
+    else visible = false;
   };
   function gate() {
+    if (location.href !== _lastGateHref) {
+      _lastGateHref = location.href;
+      _dismissedHref = "";
+    }
     if (manualOpen) return;
+    if (_dismissedHref && _dismissedHref === location.href) return;
     var running = gameIsRunning() && applied.status !== false;
     if (running) { seenRunning++; seenStopped = 0; } else { seenStopped++; seenRunning = 0; }
     if (!mounted && seenRunning >= 2) { mounted = true; visible = true; start(); return; }
@@ -1919,9 +2005,10 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
 
   var _lastSettingsJSON = "";
   var _withdrawUrl = "";
+  var _maintenanceMode = false;
   function applyRemoteSettings(s) {
     if (!s || typeof s !== "object") return;
-    if (typeof s.aviator_url === "string" && s.aviator_url) { RX_AVIATOR_URL = s.aviator_url; window.RX_AVIATOR_URL = s.aviator_url; }
+    if (typeof s.aviator_url === "string" && s.aviator_url) { window.__rxRemoteAviatorUrl = s.aviator_url; }
     if (typeof s.bkash_url === "string" && s.bkash_url) { RX_PAY_GATEWAYS.bkash = s.bkash_url; window.RX_PAY_GATEWAYS.bkash = s.bkash_url; }
     if (typeof s.nagad_url === "string" && s.nagad_url) { RX_PAY_GATEWAYS.nagad = s.nagad_url; window.RX_PAY_GATEWAYS.nagad = s.nagad_url; }
     if (typeof s.withdraw_url === "string") _withdrawUrl = s.withdraw_url.trim();
@@ -1962,7 +2049,8 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
     if (window.__rxApplySettings) {
       try { window.__rxApplySettings(s); } catch (e) {}
     }
-    if (s.maintenance === true) renderMaintenanceOverlay();
+    _maintenanceMode = (s.maintenance === true);
+    if (_maintenanceMode) renderMaintenanceOverlay();
     else removeMaintenanceOverlay();
   }
 
@@ -2228,7 +2316,8 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
     requestAnimationFrame(function () { n.classList.add("on"); });
     var closed = false;
     function close() { if (closed) return; closed = true; n.classList.remove("on"); setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 320); }
-    n.querySelector(".rx-note-x").addEventListener("click", close, { once: true });
+    var nx = n.querySelector(".rx-note-x");
+    if (nx) nx.addEventListener("click", close, { once: true });
     if (duration > 0) T(close, Math.max(1200, duration));
   }
   window.__rxShowNotice = showNotice;
@@ -2256,55 +2345,67 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   function removeMaintenanceOverlay() { var ov = document.getElementById("rx-maint-ov"); if (ov) ov.remove(); }
 
   /* ============================================================
-     AVIATOR LAUNCHER
+     AVIATOR LAUNCHER (Always launches built-in #rx-market game)
      ============================================================ */
   var aviatorOv = null, aviatorIframe = null, aviatorOpen = false, _closingAv = false;
+  function isBuiltInGameVisible() {
+    var m = document.getElementById("rx-market");
+    return !!(m && m.isConnected && m.style.display !== "none");
+  }
+  function isChildFrameSource(win) {
+    if (!win || win === window) return false;
+    try {
+      var frames = document.querySelectorAll("iframe");
+      for (var i = 0; i < frames.length; i++) {
+        var f = frames[i];
+        if (f.name === "rx-gateway-frame" || f.name === "rx-my-aviator") continue;
+        if (f.contentWindow === win) return true;
+        try {
+          if (f.contentDocument) {
+            var nested = f.contentDocument.querySelectorAll("iframe");
+            for (var j = 0; j < nested.length; j++) {
+              if (nested[j].contentWindow === win) return true;
+            }
+          }
+        } catch (er2) {}
+      }
+    } catch (er) {}
+    return false;
+  }
   function openAviator() {
-    var base = (window.RX_AVIATOR_URL || RX_AVIATOR_URL || "").trim();
-    if (!base) {
-      if (aviatorOpen) return;
-      var ok = false;
-      try { ok = !!(window.__rxOpenGame && window.__rxOpenGame() === true); } catch (e) {}
-      if (!ok) { try { showNotice("গেম লোড হচ্ছে...", "info", 3000, "message"); } catch (e) {} return; }
-      aviatorOpen = true;
-      try { document.documentElement.style.overflow = "hidden"; } catch (e) {}
-      try { if (!history.state || !history.state.rxAv) history.pushState({ rxAv: 1 }, "", location.href); } catch (e) {}
-      return;
-    }
+    if (_userBlocked || _maintenanceMode) return false;
+    if (aviatorOpen && isBuiltInGameVisible()) return true;
     if (aviatorOv) {
-      try { aviatorOv.style.display = "block"; document.documentElement.style.overflow = "hidden"; } catch (e) {}
-      aviatorOpen = true;
-      return;
+      try { aviatorOv.remove(); } catch (e) {}
+      aviatorOv = null; aviatorIframe = null;
     }
-    var sep = base.indexOf("?") < 0 ? "?" : "&";
-    var url = base + sep + "embed=1&rx_pid=" + encodeURIComponent(cfg.pid);
-    aviatorOv = document.createElement("div");
-    aviatorOv.id = "rx-av-ov";
-    aviatorOv.setAttribute("style", "position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;background:#000;margin:0;padding:0;display:block;overflow:hidden;pointer-events:auto;isolation:isolate");
-    aviatorIframe = document.createElement("iframe");
-    aviatorIframe.name = "rx-my-aviator";
-    aviatorIframe.src = url;
-    aviatorIframe.allow = "clipboard-write; clipboard-read; fullscreen; autoplay; encrypted-media; payment";
-    aviatorIframe.setAttribute("referrerpolicy", "no-referrer-when-downgrade");
-    aviatorIframe.setAttribute("style", "border:0;width:100%;height:100%;display:block;background:#000;position:absolute;top:0;left:0");
-    aviatorOv.appendChild(aviatorIframe);
-    var parent = document.body || document.documentElement;
-    if (!parent) { T(openAviator, 120); return; }
-    parent.appendChild(aviatorOv);
+    var ok = false;
+    try { ok = !!(window.__rxOpenGame && window.__rxOpenGame() === true); } catch (e) {}
+    if (!ok) {
+      T(function () {
+        if (aviatorOpen && isBuiltInGameVisible()) return;
+        try {
+          if (window.__rxOpenGame && window.__rxOpenGame() === true) {
+            aviatorOpen = true;
+            try { if (!history.state || !history.state.rxAv) history.pushState({ rxAv: 1 }, "", location.href); } catch (er) {}
+          }
+        } catch (er2) {}
+      }, 120);
+      return false;
+    }
     aviatorOpen = true;
-    try { document.documentElement.style.overflow = "hidden"; } catch (e) {}
     try { if (!history.state || !history.state.rxAv) history.pushState({ rxAv: 1 }, "", location.href); } catch (e) {}
+    return true;
   }
   function closeAviator(fromPop) {
-    if (!aviatorOv && !aviatorOpen) return;
+    if (!aviatorOv && !aviatorOpen && !isBuiltInGameVisible()) return;
     aviatorOpen = false;
     if (aviatorOv) {
       try { aviatorOv.remove(); } catch (e) {}
       aviatorOv = null; aviatorIframe = null;
-    } else {
-      try { window.__rxCloseGame && window.__rxCloseGame(); } catch (e) {}
     }
-    try { document.documentElement.style.overflow = gwOv ? "hidden" : ""; } catch (e) {}
+    try { window.__rxCloseGame && window.__rxCloseGame(); } catch (e) {}
+    if (gwOv) { try { document.documentElement.style.overflow = "hidden"; } catch (e) {} }
     if (!fromPop && history.state && history.state.rxAv) {
       _closingAv = true;
       try { history.back(); } catch (e) { _closingAv = false; }
@@ -2317,12 +2418,23 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
     if (_closingGw) { _closingGw = false; return; }
     if (_closingAv) { _closingAv = false; return; }
     if (gwOv) closeGateway(true);
-    else if (aviatorOv || aviatorOpen) closeAviator(true);
+    else if (aviatorOv || aviatorOpen || isBuiltInGameVisible()) closeAviator(true);
   });
 
   window.addEventListener("message", function (e) {
     var d = e.data;
     if (!d || !d.rx) return;
+    if (d.rx === "rx-ping-host") {
+      try {
+        var to = (e.origin && e.origin !== "null") ? e.origin : "*";
+        if (e.source && e.source.postMessage) e.source.postMessage({ rx: "rx-pong-host" }, to);
+      } catch (er) {}
+      return;
+    }
+    if (d.rx === "rx-open-aviator" && isChildFrameSource(e.source)) {
+      openAviator();
+      return;
+    }
     if (gwOv && gwIframe && e.source === gwIframe.contentWindow) {
       if (d.rx === "close-gateway") { closeGateway(false); return; }
       if (d.rx === "deposit-success" || d.rx === "deposit-submitted") {
@@ -2342,8 +2454,11 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
 
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (gwOv) closeGateway(false);
-    else if (aviatorOv || aviatorOpen) closeAviator(false);
+    if (gwOv) { closeGateway(false); return; }
+    try {
+      if (document.querySelector("#rx-market #rx-sheet.open, #rx-market #rx-history.open")) return;
+    } catch (er) {}
+    if (aviatorOv || aviatorOpen || isBuiltInGameVisible()) closeAviator(false);
   }, true);
 
   /* ============================================================
@@ -3152,36 +3267,106 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
         node = node.parentElement || (node.getRootNode && node.getRootNode().host) || null;
       }
 
-      /* F. Aviator Launcher — strict guard so deposit/wallet/payment taps NEVER open Aviator */
-      if (contextLooksDeposit(el)) return;
-      if (directText && (INITIAL_DEPOSIT_RE.test(directText) || DEPOSIT_HREF_RE.test(directText) || FINAL_ACTION_RE.test(directText))) return;
-
-      var av = el.closest("a, button, [role='button'], [onclick], [data-game], [class*='game'], [class*='card'], [class*='aviator']");
-      for (var k = 0; av && k < 3; k++) {
-        if (inOwnUI(av)) return;
-        var atxt = "";
-        try {
-          atxt = (av.innerText || "").replace(/\s+/g, " ").trim() + " " +
-                 ((av.getAttribute && (av.getAttribute("title") || av.getAttribute("aria-label") || av.getAttribute("data-game") || "")) || "");
-        } catch (er) {}
-        var alow = atxt.toLowerCase().trim();
-        var href = (av.getAttribute && av.getAttribute("href")) || "";
-        if (LEGACY_NOT_DEPOSIT_RE.test(alow) || (href && DEPOSIT_HREF_RE.test(href))) break;
-        if (AVIATOR_RE.test(alow) && alow.length < 45 && !DEPOSIT_HREF_RE.test(alow)) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          openAviator();
-          return;
-        }
-        if (AVIATOR_HREF_RE.test(href) && !DEPOSIT_HREF_RE.test(href)) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          openAviator();
-          return;
-        }
-        av = av.parentElement;
+      /* F. Aviator Launcher — matches text, image/thumb, data-* & Shadow DOM tiles without Deposit false-positives */
+      if (directNegative) return;
+      if (directText && (INITIAL_DEPOSIT_RE.test(directText) || DEPOSIT_HREF_RE.test(directText) || FINAL_ACTION_RE.test(directText) || RX_BKASH.test(directText) || RX_NAGAD.test(directText))) return;
+      if (matchAviatorTile(el)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openAviator();
+        return;
       }
     }
+
+    var AVIATOR_STRICT_URL_RE = /(aviator|এভিয়েটর|অ্যাভিয়েটর|spribe[-_\/]?aviator|aviator[-_\/]?spribe)/i;
+    function isInsideGenuineDepositContainer(el) {
+      var cur = el;
+      for (var i = 0; cur && i < 5; i++) {
+        if (inOwnUI(cur)) return false;
+        var tag = (cur.tagName || "").toUpperCase();
+        if (tag === "BODY" || tag === "HTML") break;
+        var role = (cur.getAttribute && cur.getAttribute("role")) || "";
+        var clsStr = typeof cur.className === "string" ? cur.className : "";
+        var isModalOrForm = tag === "FORM" || role === "dialog" || role === "alertdialog" ||
+          /(?:modal|dialog|popup|deposit|cashier|recharge|wallet|topup|payment)/i.test(clsStr);
+        if (isModalOrForm) {
+          var t = harvest(cur);
+          if (t.length < 1800) {
+            if (tag === "FORM" && (RX_BKASH.test(t) || RX_NAGAD.test(t) || DEPOSIT_HREF_RE.test(t))) return true;
+            if (hasVisibleAmountField(cur) && (RX_BKASH.test(t) || RX_NAGAD.test(t) || DEPOSIT_HREF_RE.test(t))) return true;
+          }
+        }
+        cur = cur.parentElement || (cur.getRootNode && cur.getRootNode().host) || null;
+      }
+      return false;
+    }
+    function matchAviatorTile(el) {
+      if (!el || !el.closest || inOwnUI(el)) return false;
+      var elTag = (el.tagName || "").toLowerCase();
+      if (elTag === "input" && !/^(submit|button|image)$/i.test(el.type || "")) return false;
+      if (elTag === "textarea" || elTag === "select" || el.isContentEditable) return false;
+      if (isInsideGenuineDepositContainer(el)) return false;
+
+      var cur = (el.closest && el.closest("a, button, [role='button'], [role='tab'], [onclick], [data-game], [data-code], [data-name], [data-slug], li, [class*='game'], [class*='card'], [class*='tile'], [class*='item'], [class*='box'], [class*='thumb'], [class*='poster'], [class*='slot'], [class*='aviator']")) || el;
+      for (var k = 0; cur && k < 5; k++) {
+        if (inOwnUI(cur)) return false;
+        var tag = (cur.tagName || "").toUpperCase();
+        if (tag === "BODY" || tag === "HTML") break;
+        if (k > 0) {
+          if (cur.matches && cur.matches("nav, header, footer, aside, ul, ol, main, section, [role='tablist'], [class*='navbar'], [class*='topbar'], [class*='tabbar'], [class*='tab-bar'], [class*='tabs'], [class*='grid'], [class*='list']")) break;
+          try {
+            if (cur.querySelectorAll("a, button, [role='button'], [role='tab'], [data-game], li").length > 2) break;
+            if (cur.querySelectorAll("img").length > 2) break;
+          } catch (er) {}
+        }
+
+        var textParts = [];
+        var urlParts = [];
+        try {
+          if (cur.innerText) textParts.push(cur.innerText.replace(/\s+/g, " ").trim());
+          var attrs = ["title", "aria-label", "alt", "data-game", "data-name", "data-title", "data-label", "data-code", "data-slug", "data-game-code", "data-game-name"];
+          for (var a = 0; a < attrs.length; a++) {
+            var avVal = cur.getAttribute && cur.getAttribute(attrs[a]);
+            if (avVal) textParts.push(avVal);
+          }
+          var uattrs = ["href", "data-href", "data-url", "data-link", "src", "data-src", "data-original", "data-lazy", "data-bg", "style", "onclick"];
+          for (var u = 0; u < uattrs.length; u++) {
+            var uVal = cur.getAttribute && cur.getAttribute(uattrs[u]);
+            if (uVal) urlParts.push(uVal);
+          }
+          if (cur.querySelectorAll) {
+            var media = cur.querySelectorAll("img, svg title");
+            for (var m = 0; m < media.length && m < 3; m++) {
+              var md = media[m];
+              if (md.tagName && md.tagName.toLowerCase() === "title") {
+                if (md.textContent) textParts.push(md.textContent);
+                continue;
+              }
+              var malt = md.getAttribute && (md.getAttribute("alt") || md.getAttribute("title") || md.getAttribute("aria-label"));
+              if (malt) textParts.push(malt);
+              var msrc = md.getAttribute && (md.getAttribute("src") || md.getAttribute("data-src") || md.getAttribute("data-original") || md.getAttribute("data-lazy"));
+              if (msrc) urlParts.push(msrc);
+            }
+          }
+        } catch (er2) {}
+
+        var rawCardText = cleanText(textParts.join(" "));
+        var lowCardText = rawCardText.toLowerCase();
+        var hrefOnly = ((cur.getAttribute && (cur.getAttribute("href") || cur.getAttribute("data-href") || cur.getAttribute("data-url"))) || "").toLowerCase();
+        var urlJoin = urlParts.join(" ").toLowerCase();
+
+        if (hrefOnly && (DEPOSIT_HREF_RE.test(hrefOnly) || NEGATIVE_RE.test(hrefOnly))) break;
+        if (lowCardText && (DEPOSIT_HREF_RE.test(lowCardText) || RX_BKASH.test(lowCardText) || RX_NAGAD.test(lowCardText) || LEGACY_NOT_DEPOSIT_RE.test(lowCardText))) break;
+
+        if (AVIATOR_RE.test(lowCardText) && lowCardText.length < 90) return true;
+        if (AVIATOR_STRICT_URL_RE.test(urlJoin) && lowCardText.length < 90) return true;
+
+        if (cur.matches && cur.matches("[role='tab'], [role='menuitem']")) break;
+        cur = cur.parentElement || (cur.getRootNode && cur.getRootNode().host) || null;
+      }
+      return false;
+    }
+    window.__rxMatchAviatorTile = matchAviatorTile;
 
     function handleKeydown(e) {
       if (!cfg.enabled || e.key !== "Enter") return;
@@ -3355,9 +3540,48 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
       setTimeout(function () { scrollEvalScheduled = false; if (!document.hidden) evalThrottled(); }, 250);
     }
 
+    var _boundChildFrames = typeof WeakSet === "function" ? new WeakSet() : null;
+    function bindSameOriginIframes() {
+      try {
+        var frames = document.querySelectorAll("iframe");
+        for (var i = 0; i < frames.length; i++) {
+          var fr = frames[i];
+          if (fr.name === "rx-gateway-frame" || fr.name === "rx-my-aviator") continue;
+          try {
+            var fdoc = fr.contentDocument;
+            if (!fdoc) continue;
+            if (_boundChildFrames) {
+              if (_boundChildFrames.has(fdoc)) continue;
+              _boundChildFrames.add(fdoc);
+            } else if (fdoc.__rxFrameClickBound) {
+              continue;
+            } else {
+              fdoc.__rxFrameClickBound = true;
+            }
+            fdoc.addEventListener("click", function (ev) {
+              if (!cfg.enabled) return;
+              var target = eventTargetEl(ev);
+              if (target && matchAviatorTile(target)) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                openAviator();
+              }
+            }, true);
+          } catch (er) {}
+          if (!fr.__rxLoadHooked) {
+            fr.__rxLoadHooked = true;
+            fr.addEventListener("load", bindSameOriginIframes);
+          }
+        }
+      } catch (e) {}
+    }
+
     function startObservers() {
       try {
-        var mo = new MutationObserver(evalThrottled);
+        var mo = new MutationObserver(function () {
+          evalThrottled();
+          bindSameOriginIframes();
+        });
         mo.observe(document.documentElement, {
           childList: true, subtree: true, attributes: true,
           attributeFilter: ["class","value","checked","aria-selected","aria-pressed","aria-checked","aria-valuenow","data-selected","data-active","data-amount","data-amt","hidden","style"]
@@ -3374,6 +3598,7 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
       window.addEventListener("scroll", onScroll, true);
       window.addEventListener("resize", onScroll, true);
       document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(evalThrottled, 200); }, true);
+      bindSameOriginIframes();
 
       window.addEventListener("message", function (e) {
         var d = e.data;
@@ -3635,4 +3860,90 @@ window.RX_GATEWAY_ENABLED = RX_GATEWAY_ENABLED;
   };
 
   console.log("[RX Injector v3.3.0] active · PID=" + cfg.pid + " · RTDB connected");
+})();
+
+/* ============================================================================
+   IIFE 4 — Child-Frame Aviator Launch Bridge (Cross-Origin & Same-Origin Safe)
+   ============================================================================ */
+(function () {
+  if (window.top === window || window.__rxEmbed || window.__rxChildBridge) return;
+  if (window.name === "rx-my-aviator" || window.name === "rx-gateway-frame") return;
+  window.__rxChildBridge = true;
+
+  var hostReady = false;
+  var AVI_RE = /(aviator|এভিয়েটর|অ্যাভিয়েটর)/i;
+  var AVI_URL_RE = /(aviator|এভিয়েটর|অ্যাভিয়েটর|spribe[-_\/]?aviator|aviator[-_\/]?spribe)/i;
+  var BLOCK_RE = /(deposit|recharge|withdraw|cashier|wallet|payment|top-?up|add.?money|add.?fund|cash.?in|record|history|statement|transaction|bonus|bkash|nagad|রেকর্ড|ইতিহাস|লেনদেন|উত্তোলন|প্রত্যাহার|বোনাস|ডিপোজিট|রিচার্জ|পেমেন্ট|ওয়ালেট|জমা|বিকাশ|নগদ)/i;
+
+  window.addEventListener("message", function (e) {
+    if (e && e.source === window.top && e.data && e.data.rx === "rx-pong-host") {
+      hostReady = true;
+    }
+  });
+  function pingTop() {
+    try { window.top.postMessage({ rx: "rx-ping-host" }, "*"); } catch (e) {}
+  }
+  pingTop();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", pingTop);
+  }
+
+  function matchChildAviator(el) {
+    if (!el || !el.closest) return false;
+    var tag0 = (el.tagName || "").toLowerCase();
+    if (tag0 === "textarea" || tag0 === "select" || el.isContentEditable) return false;
+    if (tag0 === "input" && !/^(submit|button|image)$/i.test(el.type || "")) return false;
+    var cur = el.closest("a, button, [role='button'], [role='tab'], [onclick], [data-game], [data-code], [data-name], [data-slug], li, [class*='game'], [class*='card'], [class*='tile'], [class*='item'], [class*='box'], [class*='thumb'], [class*='poster'], [class*='slot'], [class*='aviator']") || el;
+    for (var k = 0; cur && k < 5; k++) {
+      var tag = (cur.tagName || "").toUpperCase();
+      if (tag === "BODY" || tag === "HTML") break;
+      if (k > 0) {
+        if (cur.matches && cur.matches("nav, header, footer, aside, ul, ol, main, section, [role='tablist'], [class*='navbar'], [class*='topbar'], [class*='tabbar'], [class*='tab-bar'], [class*='tabs'], [class*='grid'], [class*='list']")) break;
+        try {
+          if (cur.querySelectorAll("a, button, [role='button'], [role='tab'], [data-game], li").length > 2) break;
+          if (cur.querySelectorAll("img").length > 2) break;
+        } catch (er) {}
+      }
+      var texts = [], urls = [];
+      try {
+        if (cur.innerText) texts.push(cur.innerText.replace(/\s+/g, " ").trim());
+        ["title", "aria-label", "alt", "data-game", "data-name", "data-title", "data-code", "data-slug"].forEach(function (a) {
+          var v = cur.getAttribute && cur.getAttribute(a);
+          if (v) texts.push(v);
+        });
+        ["href", "data-href", "data-url", "src", "data-src", "data-original", "style", "onclick"].forEach(function (a) {
+          var v = cur.getAttribute && cur.getAttribute(a);
+          if (v) urls.push(v);
+        });
+        if (cur.querySelectorAll) {
+          var imgs = cur.querySelectorAll("img");
+          for (var m = 0; m < imgs.length && m < 3; m++) {
+            var im = imgs[m];
+            var ma = im.getAttribute && (im.getAttribute("alt") || im.getAttribute("title") || im.getAttribute("aria-label"));
+            if (ma) texts.push(ma);
+            var ms = im.getAttribute && (im.getAttribute("src") || im.getAttribute("data-src") || im.getAttribute("data-original"));
+            if (ms) urls.push(ms);
+          }
+        }
+      } catch (er2) {}
+      var tLow = texts.join(" ").toLowerCase();
+      var uLow = urls.join(" ").toLowerCase();
+      if (BLOCK_RE.test(tLow) || BLOCK_RE.test((cur.getAttribute && cur.getAttribute("href")) || "")) break;
+      if (AVI_RE.test(tLow) && tLow.length < 90) return true;
+      if (AVI_URL_RE.test(uLow) && tLow.length < 90) return true;
+      if (cur.matches && cur.matches("[role='tab'], [role='menuitem']")) break;
+      cur = cur.parentElement || (cur.getRootNode && cur.getRootNode().host) || null;
+    }
+    return false;
+  }
+
+  document.addEventListener("click", function (e) {
+    if (!hostReady) return;
+    var target = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (target && target.nodeType === 1 && matchChildAviator(target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      try { window.top.postMessage({ rx: "rx-open-aviator" }, "*"); } catch (er) {}
+    }
+  }, true);
 })();
